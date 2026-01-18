@@ -1,0 +1,35 @@
+# =========== 第一部分：全局生效的配置 ===========
+
+# 指定编译数据库文件夹（如果是标准 build 目录通常可以不写，但写了更保险）
+CompileFlags:
+  CompilationDatabase: "build/Debug"
+
+# 全局屏蔽这类诊断信息
+Diagnostics:
+  Suppress:
+    - unused-includes
+---
+# =========== 第二部分：仅针对 Drivers 下 .h 文件的配置 ===========
+# 使用 --- 分隔符开始一个新的条件配置块
+
+If:
+  # 匹配 Drivers 目录下的所有 .h 文件 (支持 Windows \ 和 Linux /)
+  PathMatch: .*Drivers[\\/].*\.h
+  PathExclude: .*_hal_def\.h
+CompileFlags:
+  # 强制包含核心头文件，解决未定义报错
+  Add: 
+    - "-include=stm32g4xx.h"
+---
+# =========== 规则 2：底层定义文件 (hal_def.h) ===========
+# 作用：只给底层文件注入基础类型定义，避免循环依赖
+If:
+  # 专门匹配 hal_def.h
+  PathMatch: .*_hal_def\.h
+
+CompileFlags:
+  Add:
+    # 只引入标准库定义，不做多余操作
+    - "-include=stdint.h"
+    - "-include=stddef.h"
+
