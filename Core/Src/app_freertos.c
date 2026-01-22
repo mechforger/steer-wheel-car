@@ -19,6 +19,9 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "FreeRTOS.h"
+#include "cmsis_os2.h"
+#include "fdcan.h"
+#include "stm32g4xx_hal_uart.h"
 #include "task.h"
 #include "main.h"
 #include "cmsis_os.h"
@@ -27,6 +30,7 @@
 /* USER CODE BEGIN Includes */
 #include "INS_task.h"
 #include "dbus_process.h"
+#include "can_interface.h"
 #include "gimbal_task.hpp"
 #include "string.h"
 #include "struct_typedef.h"
@@ -55,7 +59,10 @@ uint8_t testpayload[8]={0,1,2,3,4,5,6,7};
 extern uint8_t dbus_buf[2][50];
 extern float vx, vy, yaw, pitch, w;
 float yaw_current = 0;
-      HAL_StatusTypeDef status ;
+HAL_StatusTypeDef status;
+static osEventFlagsId_t fdcan3_sync_flags = NULL;
+static const uint32_t fdcan3_sync_flag = 0x01U;
+static const uint16_t fdcan3_sync_id = 0x001U;
 /* USER CODE END Variables */
 /* Definitions for INSTask */
 osThreadId_t INSTaskHandle;
@@ -81,6 +88,10 @@ const osThreadAttr_t Remote_Task_attributes = {
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
+static void wait_for_fdcan3_sync(void);
+static void fdcan3_sync_callback(const FDCAN_RxHeaderTypeDef *header, const uint8_t *payload);
+static void ensure_fdcan3_sync_flags(void);
+static void App_FreeRTOS_FDCAN3SyncInit(void);
 
 /* USER CODE END FunctionPrototypes */
 
@@ -124,6 +135,7 @@ void vApplicationMallocFailedHook(void) {
   */
 void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
+  App_FreeRTOS_FDCAN3SyncInit();
 
   /* USER CODE END Init */
 
@@ -163,6 +175,50 @@ void MX_FREERTOS_Init(void) {
 
 }
 
+/* USER CODE BEGIN FDCanSync */
+static void ensure_fdcan3_sync_flags(void)
+{
+  if (fdcan3_sync_flags == NULL) {
+    fdcan3_sync_flags = osEventFlagsNew(NULL);
+  }
+}
+
+static void App_FreeRTOS_FDCAN3SyncInit(void)
+{
+  ensure_fdcan3_sync_flags();
+  CAN_Interface_RegisterRxCallback(&hfdcan3, fdcan3_sync_callback);
+}
+
+static void wait_for_fdcan3_sync(void)
+{
+  ensure_fdcan3_sync_flags();
+  if (fdcan3_sync_flags == NULL) {
+    return;
+  }
+
+  uint32_t result;
+  do {
+    result = osEventFlagsWait(fdcan3_sync_flags,
+                              fdcan3_sync_flag,
+                              osFlagsWaitAll | osFlagsNoClear,
+                              osWaitForever);
+  } while ((result & osFlagsError) != 0U);
+}
+
+static void fdcan3_sync_callback(const FDCAN_RxHeaderTypeDef *header, const uint8_t *payload)
+{
+  (void)payload;
+
+  if ((header == NULL) || (fdcan3_sync_flags == NULL)) {
+    return;
+  }
+
+  if ((header->IdType == FDCAN_STANDARD_ID) && ((header->Identifier & 0x7FFU) == fdcan3_sync_id)) {
+    osEventFlagsSet(fdcan3_sync_flags, fdcan3_sync_flag);
+  }
+}
+/* USER CODE END FDCanSync */
+
 /* USER CODE BEGIN Header_Ins */
 /**
  * @brief  Function implementing the INSTask thread.
@@ -201,9 +257,13 @@ void Gimbal(void *argument)
   for (;;) {
     // 云台控制任务,解算出yaw电机电流，并直接通过FDCAN1控制Pitch电机位置
     yaw_current = gimbal_task(pitch, yaw);
-    osDelay(1);
-    // tick += period_tick;
-    // osDelayUntil(tick);
+    uint8_t payload[2] = {0};
+    int16_t yaw_current_int = (int16_t)yaw_current;
+    memcpy(payload, &yaw_current_int, 2);
+    wait_for_fdcan3_sync();
+    status=CAN_Interface_SendStd(&hfdcan3, 0x2FF, payload, 2); // 0x2FF是Yaw电机的CAN ID
+    tick += period_tick;
+    osDelayUntil(tick);
   }
   /* USER CODE END Gimbal */
 }
@@ -218,14 +278,13 @@ void Gimbal(void *argument)
 void Remote_control(void *argument)
 {
   /* USER CODE BEGIN Remote_control */
-  const TickType_t xMaxExpectedBlockTime = pdMS_TO_TICKS(10 + 14);
+ 
   uint32_t index;
   HAL_UARTEx_ReceiveToIdle_DMA(&huart3, dbus_buf[0], 50);
   /* Infinite loop */
   for (;;) {
-    index = 1;
-    // index =
-    //     osThreadFlagsWait(0x01 | 0x02, osFlagsWaitAny, xMaxExpectedBlockTime);
+    index =
+        osThreadFlagsWait(0x01 | 0x02, osFlagsWaitAny, osWaitForever); // 等待标志位1或2
     if (index != 1) {
       // 检查具体的位
       int buffer_idx = -1;
@@ -243,20 +302,19 @@ void Remote_control(void *argument)
           RemoteDataProcess(dbus_buf[0]);
       }
       // 将vx,vy,w，yaw电机电流通过FDCAN3发送出去
-      int16_t yaw_current_int = (int16_t)yaw_current;
       uint8_t payload[14] = {0};
       memcpy(payload, &vx, 4);
       memcpy(payload + 4, &vy, 4);
       memcpy(payload + 8, &w, 4);
-      memcpy(payload+12, &yaw_current_int, 2);
 
-      status=CAN_Interface_SendStd(&hfdcan3, 0x0001, payload, 8);
+      wait_for_fdcan3_sync();
+      status=CAN_Interface_SendStd(&hfdcan3, 0x0000, payload, 12);
       osDelay(1);
-      CAN_Interface_SendStd(&hfdcan3, 0x0002, payload+8, 6);
     } else {
 
 
-    CAN_Interface_SendStd(&hfdcan3, 0x0001, testpayload, 8);
+      // CAN_Interface_SendStd(&hfdcan3, 0x0001, testpayload, 8);
+      osDelay(1);
       // 遥控器通信错误处理
     }
   }
@@ -277,10 +335,14 @@ void   HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart){
   if (huart->Instance == USART3) {
-    //清除overrun错误标志
+    // 清除Overrun错误标志
     __HAL_UART_CLEAR_OREFLAG(huart);
+    // 清除可能伴随的其他错误标志 (Noise, Framing, Parity) 以防止错误循环
+    __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_NEF | UART_CLEAR_FEF | UART_CLEAR_PEF);
+    
     // 重新启动DMA接收
-    HAL_UARTEx_ReceiveToIdle_DMA(&huart3, dbus_buf[0], 50);
+    HAL_UARTEx_ReceiveToIdle_DMA(huart, dbus_buf[0], 50);
+
   }
 }
 

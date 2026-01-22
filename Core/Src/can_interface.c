@@ -122,9 +122,9 @@ HAL_StatusTypeDef CAN_Interface_SendFrame(FDCAN_HandleTypeDef *bus,
         return HAL_ERROR;
     }
 
-    if (HAL_FDCAN_GetState(bus) != HAL_FDCAN_STATE_BUSY) {
-        return HAL_ERROR;
-    }
+    // if (HAL_FDCAN_GetState(bus) != HAL_FDCAN_STATE_BUSY&& HAL_FDCAN_STATE_READY) {
+    //     return HAL_ERROR;
+    // }
 
     return HAL_FDCAN_AddMessageToTxFifoQ(bus, header, payload);
 }
@@ -151,10 +151,10 @@ HAL_StatusTypeDef CAN_Interface_SendStd(FDCAN_HandleTypeDef *bus,
     header.DataLength = encode_dlc(length);
     header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
    
-     //header.BitRateSwitch = FDCAN_BRS_OFF;
-    header.BitRateSwitch = FDCAN_BRS_ON;
-    // header.FDFormat = (length > 8U) ? FDCAN_FD_CAN : FDCAN_CLASSIC_CAN;
-    header.FDFormat = FDCAN_FD_CAN ;
+     header.BitRateSwitch = FDCAN_BRS_OFF;
+    //header.BitRateSwitch = FDCAN_BRS_ON;
+    header.FDFormat = (length > 8U) ? FDCAN_FD_CAN : FDCAN_CLASSIC_CAN;
+    //header.FDFormat = FDCAN_FD_CAN ;
 
     header.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
     header.MessageMarker = 0U;

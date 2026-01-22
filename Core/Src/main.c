@@ -30,6 +30,7 @@
 #include "INS_task.h"
 #include "bsp_delay.h"
 #include <stdint.h>
+#include <string.h>
 #include "can_interface.h"
 #include "gimbal_task.hpp"
 /* USER CODE END Includes */
@@ -108,7 +109,6 @@ int main(void)
   CAN_Interface_Init();
   //注册CAN接收回调函数
   CAN_Interface_RegisterRxCallback(&hfdcan1, update_pitch_feedback); 
-  CAN_Interface_RegisterRxCallback(&hfdcan3, test); //TODO:填写实际回调函数
   delay_init();
   //注册DMA接收完成回调函数
   HAL_DMA_RegisterCallback(&hdma_spi2_rx, HAL_DMA_XFER_CPLT_CB_ID, user_dma_rxcpltcallback);

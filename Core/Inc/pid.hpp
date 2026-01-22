@@ -20,12 +20,12 @@ struct PID_Config {
     float set;
     float fdb;
 
-    float out;
-    float Pout;
-    float Iout;
-    float Dout;
-    float Dbuf[3];  //微分项 0最新 1上一次 2上上次
-    float error[3]; //误差项 0最新 1上一次 2上上次
+    float out{};
+    float Pout{};
+    float Iout{};
+    float Dout{};
+    float Dbuf[3]{};  //微分项 0最新 1上一次 2上上次
+    float error[3]{}; //误差项 0最新 1上一次 2上上次
 };
 
 class PID {

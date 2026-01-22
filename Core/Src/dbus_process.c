@@ -1,17 +1,17 @@
 #include "dbus_process.h"
 
 static RC_Ctl_t RC_CtrlData;
-float vx,vy,yaw,pitch,w;
+float vx,vy,yaw=0.0,pitch=0.0,w=0.0;
 
 static void change_to(RC_Ctl_t RC_CtrlData) {
     //映射为速度vx,vy,yaw,pitch
     //假设轮径8cm,车子半径40cm，则vx,vy,最大为0.55m/s(电机500rpm),yaw范围为-180~180度，pitch范围为0~50度
-    //roll标识是否旋转底盘，正数则逆时针旋转，负数则顺时针旋转，0则不旋转，w单位rad/s,最大1.375rad/s
+    //roll标识是否旋转底盘，正数则逆时针旋转，负数则顺时针旋转，0则不旋转，w单位rad/s,最大2.6rad/s
     vy=RC_CtrlData.rc.ch2/660.0f*0.55f;
     vx=RC_CtrlData.rc.ch3/660.0f*0.55f;
-    yaw=RC_CtrlData.rc.ch0/660.0f*180.0f;
+    yaw+=RC_CtrlData.rc.ch0/660.0f*2.5f;
     pitch=(RC_CtrlData.rc.ch1/660.0f)*25.0f+25.0f;
-    w=RC_CtrlData.rc.roll/660.0f*1.375f;
+    w=RC_CtrlData.rc.roll/660.0f*2.6f;
 }
 
 void RemoteDataProcess(uint8_t *pData) {
