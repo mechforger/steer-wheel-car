@@ -8,7 +8,7 @@ class SwerveModule {
 public:
     // 构造函数初始化PID参数
     SwerveModule(PID_Config drive_speed_pid, PID_Config steer_angle_pid, PID_Config steer_speed_pid)
-        : drive_motor_(Motor::M3508), steer_motor_(Motor::GM6020),
+        : drive_motor_(Motor::M3508,1), steer_motor_(Motor::GM6020,-1),
           drive_pid_(drive_speed_pid), 
           steer_angle_pid_(steer_angle_pid), 
           steer_speed_pid_(steer_speed_pid) {}
@@ -65,6 +65,23 @@ public:
     const Motor& getSteerMotor() const { return steer_motor_; }
     Motor& getDriveMotor() { return drive_motor_; }
     Motor& getSteerMotor() { return steer_motor_; }
+
+    void setTargetNoOptimize(float target_speed, float target_angle_deg) {
+            float current_angle = steer_motor_.getAngle();
+            float optimized_target_angle = target_angle_deg;
+            float optimized_speed = target_speed;
+    
+            // no optimization logic
+            // B. 舵向电机双闭环控制
+            // 外环：位置环
+            float steer_speed_ref = steer_angle_pid_.update(optimized_target_angle, current_angle);
+            // 内环：速度环
+            steer_output_current_ = steer_speed_pid_.update(steer_speed_ref, steer_motor_.getSpeed());
+    
+            // A. 行进电机单环控制
+            // 速度环
+            drive_output_current_ = drive_pid_.update(optimized_speed, drive_motor_.getSpeed());
+    }
 
 private:
     Motor drive_motor_;

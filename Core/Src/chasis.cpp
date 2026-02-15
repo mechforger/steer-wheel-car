@@ -4,8 +4,8 @@
 
 Chassis chassis(0.56f, 0.56f,
                 PID_Config{
-                    PID_POSITION, 10.0f, 
-                    0.5f,                
+                    PID_POSITION, 8.3f, 
+                    0.8f,                
                     0.0f,                
                     16384.0f, // [重点] 输出限幅：对应C620的最大接收值
                     5000.0f   // 积分限幅

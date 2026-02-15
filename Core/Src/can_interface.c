@@ -1,5 +1,6 @@
 #include "can_interface.h"
 #include "fdcan.h"
+#include "stm32g4xx_hal_fdcan.h"
 
 #include <string.h>
 
@@ -71,7 +72,7 @@ static void can_interface_init_bus(FDCAN_HandleTypeDef *bus)
     /* Accept all standard identifiers into FIFO0 so higher layers can route frames */
     filter.IdType = FDCAN_STANDARD_ID;
     filter.FilterIndex = 0U;
-    filter.FilterType = FDCAN_FILTER_RANGE_NO_EIDM;
+    filter.FilterType = FDCAN_FILTER_RANGE;
     filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
     filter.FilterID1 = 0x000;
     filter.FilterID2 = 0x7FF;

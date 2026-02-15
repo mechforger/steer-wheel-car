@@ -70,11 +70,11 @@ private:
         float set;
     float fdb;
     float out;
-    float Pout;
-    float Iout;
-    float Dout;
-    float Dbuf[3];  //微分项 0最新 1上一次 2上上次
-    float error[3]; //误差项 0最新 1上一次 2上上次
+    float Pout{};
+    float Iout{};
+    float Dout{};
+    float Dbuf[3]{};  //微分项 0最新 1上一次 2上上次
+    float error[3]{}; //误差项 0最新 1上一次 2上上次
  void LimitMax(float& input, float max) {
         if (input > max) {
             input = max;

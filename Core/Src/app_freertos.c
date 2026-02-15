@@ -19,6 +19,9 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "FreeRTOS.h"
+#include "can_interface.h"
+#include "cmsis_os2.h"
+#include "fdcan.h"
 #include "task.h"
 #include "main.h"
 #include "cmsis_os.h"
@@ -26,6 +29,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "move_Task.hpp"
+#include <stdint.h>
+#include "stdbool.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -45,7 +50,7 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
-
+bool flag=0;
 /* USER CODE END Variables */
 /* Definitions for MoveTask */
 osThreadId_t MoveTaskHandle;
@@ -144,6 +149,12 @@ void Move(void *argument)
 {
   /* USER CODE BEGIN Move */
   /* Infinite loop */
+  Init_Wheel_Zero(0.0f, 0.0f, 0.0f, 0.0f);
+  uint8_t payload[8] = {0};
+
+  while(flag!=1)
+  {CAN_Interface_SendStd(&hfdcan3, 0x001, payload, 8);
+  osDelay(1);}
   for(;;)
   {
     move_chassis();

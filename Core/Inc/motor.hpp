@@ -13,7 +13,7 @@ class Motor {
 public:
     enum Type { M3508, GM6020 };
 
-    Motor(Type type) : type_(type) {}
+    Motor(Type type,int8_t inverse) : type_(type) ,inverse(inverse){}
 
     // 更新电机反馈数据（从CAN回调中调用）
     // raw_ecd: 0-8191
@@ -32,14 +32,16 @@ public:
         // 减去零点偏移
         float offset_deg = (float)offset_ecd_ / 8192.0f * 360.0f;
         angle_deg -= offset_deg;
-
+        angle_deg=inverse*angle_deg;
+        
         // 对于M3508，如果需要输出轴角度，要除以减速比
         if (type_ == M3508) {
             total_angle_ = angle_deg / MotorParam::M3508_REDUCTION_RATIO;//TODO，核验是否需要除以减速比
-            current_speed_ = raw_speed_rpm / MotorParam::M3508_REDUCTION_RATIO; 
+            current_speed_ =inverse* raw_speed_rpm / MotorParam::M3508_REDUCTION_RATIO; 
         } else {
             total_angle_ = angle_deg;
-            current_speed_ = raw_speed_rpm;
+            
+            current_speed_ =inverse* raw_speed_rpm;
         }
     }
 
@@ -60,4 +62,5 @@ private:
     int32_t circle_count_ = 0;
     float total_angle_ = 0.0f;  // 连续角度
     float current_speed_ = 0.0f; // RPM
+    int8_t inverse;//电机正反装
 };
